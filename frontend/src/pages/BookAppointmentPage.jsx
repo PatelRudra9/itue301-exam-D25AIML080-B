@@ -3,6 +3,22 @@ import { useAuth } from '../context/AuthContext.jsx'
 
 const slots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30']
 
+function localDateString(date) {
+	const year = date.getFullYear()
+	const month = String(date.getMonth() + 1).padStart(2, '0')
+	const day = String(date.getDate()).padStart(2, '0')
+	return `${year}-${month}-${day}`
+}
+
+function getMaxBookingDate() {
+	const today = new Date()
+	const day = today.getDate()
+	const target = new Date(today.getFullYear(), today.getMonth() + 2, 1)
+	const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+	target.setDate(Math.min(day, lastDay))
+	return localDateString(target)
+}
+
 export default function BookAppointmentPage() {
 	const { token } = useAuth()
 	const [doctors, setDoctors] = useState([])
@@ -37,6 +53,10 @@ export default function BookAppointmentPage() {
 	async function submit(event) {
 		event.preventDefault()
 		setError(''); setMessage('')
+		if (date < localDateString(new Date()) || date > getMaxBookingDate()) {
+			setError('Appointments can be booked only within the next 2 months.')
+			return
+		}
 		try {
 			const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/appointments`, {
 				method: 'POST',
@@ -56,7 +76,7 @@ export default function BookAppointmentPage() {
 			<form className="panel booking-form" onSubmit={submit}>
 				<label>Choose a doctor<select value={doctorId} onChange={e => { setDoctorId(e.target.value); setError(''); setMessage('') }} required>{doctors.map(d => <option key={d._id} value={d._id}>Dr. {d.name} · {d.specialization}</option>)}</select></label>
 				<div className="form-row">
-					<label>Date<input type="date" value={date} onChange={e => { setDate(e.target.value); setError(''); setMessage('') }} required min={new Date().toISOString().slice(0, 10)} /></label>
+					<label>Date<input type="date" value={date} onChange={e => { setDate(e.target.value); setError(''); setMessage('') }} required min={localDateString(new Date())} max={getMaxBookingDate()} /></label>
 					<label>Time slot<select value={timeSlot} onChange={e => setTimeSlot(e.target.value)}>{slots.map(slot => <option key={slot}>{slot}</option>)}</select></label>
 				</div>
 				<label>Visit type<div className="visit-options"><button type="button" className={visitType === 'in-person' ? 'visit-option selected' : 'visit-option'} onClick={() => setVisitType('in-person')}><span>⌂</span><strong>In person</strong><small>Visit the clinic</small></button><button type="button" className={visitType === 'video' ? 'visit-option selected' : 'visit-option'} onClick={() => setVisitType('video')}><span>▣</span><strong>Video</strong><small>Meet from anywhere</small></button></div></label>

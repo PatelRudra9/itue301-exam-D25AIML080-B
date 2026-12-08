@@ -58,3 +58,7 @@ All protected API calls use `VITE_API_URL` and send `Authorization: Bearer <toke
 - Doctor list fetch and payable fee derivation
 - Real appointment `POST` with appointment number or server error
 - Role-guarded lazy Doctor Panel
+
+## Patient access and booking window
+
+The login page supports both **Sign in** and **Create account** modes. New accounts are patient accounts and are registered through `/api/v1/auth/register`. Patients may only advance-book dates from today through two calendar months ahead; this limit is enforced in both React and the backend.

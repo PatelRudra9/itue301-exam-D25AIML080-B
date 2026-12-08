@@ -92,6 +92,8 @@ app.post('/api/v1/appointments', authGuard, authorize('patient','admin'), async 
     if (!['in-person','video'].includes(visitType)) return res.status(400).json({ message: 'Invalid visit type' })
     const doctor = await Doctor.findById(doctorId)
     if (!doctor || !doctor.isAvailable) return res.status(404).json({ message: 'Doctor unavailable' })
+    const today = localDateString(new Date())
+    if (date < today || date > maxBookingDate()) return res.status(400).json({ message: 'Appointments can be booked only within the next 2 months' })
     const taken = await Appointment.exists({ doctorId, date, timeSlot, status: { $ne: 'cancelled' } })
     if (taken) return res.status(409).json({ message: 'This doctor and time slot is already taken' })
     const fee = visitType === 'video' ? Math.round(doctor.consultationFee * 0.8) : doctor.consultationFee
@@ -153,3 +155,15 @@ async function start() {
   app.listen(process.env.PORT || 5000, () => console.log(`MediSlot API listening on port ${process.env.PORT || 5000}`))
 }
 start().catch(error => { console.error('MongoDB connection failed:', error.message); process.exit(1) })
+
+const localDateString = (date) => {
+  const year = date.getUTCFullYear(); const month = String(date.getUTCMonth() + 1).padStart(2, '0'); const day = String(date.getUTCDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+const maxBookingDate = () => {
+  const today = new Date(); const day = today.getUTCDate()
+  const target = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 1))
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  target.setUTCDate(Math.min(day, lastDay))
+  return localDateString(target)
+}

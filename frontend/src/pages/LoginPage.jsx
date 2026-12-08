@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function LoginPage() {
+	const [mode, setMode] = useState('login')
+	const [name, setName] = useState('')
+	const [phone, setPhone] = useState('')
 	const [email, setEmail] = useState('patient@medislot.com')
 	const [password, setPassword] = useState('patient123')
 	const [error, setError] = useState('')
@@ -26,13 +29,17 @@ export default function LoginPage() {
 		setError('')
 		setLoading(true)
 		try {
-			const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/login`, {
+			const endpoint = mode === 'signup' ? '/api/v1/auth/register' : '/api/v1/auth/login'
+			const body = mode === 'signup'
+				? { name, email, phone, password, role: 'patient' }
+				: { email, password }
+			const response = await fetch(`${import.meta.env.VITE_API_URL}${endpoint}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ email, password })
+				body: JSON.stringify(body)
 			})
 			const data = await response.json()
-			if (!response.ok) throw new Error(data.message || 'Login failed')
+			if (!response.ok) throw new Error(data.message || 'Authentication failed')
 			login(data.user, data.token, data.user.role)
 			navigate(data.user.role === 'doctor' ? '/doctor' : '/book')
 		} catch (requestError) {
@@ -40,6 +47,11 @@ export default function LoginPage() {
 		} finally {
 			setLoading(false)
 		}
+	}
+
+	function changeMode(nextMode) {
+		setMode(nextMode)
+		setError('')
 	}
 
 	return (
@@ -51,14 +63,24 @@ export default function LoginPage() {
 				<div className="welcome-note"><span>✳</span> Thoughtful care, on your schedule.</div>
 			</div>
 			<form className="panel login-form" onSubmit={submit}>
+				<div className="auth-switch" role="tablist" aria-label="Authentication mode">
+					<button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => changeMode('login')}>Sign in</button>
+					<button type="button" className={mode === 'signup' ? 'active' : ''} onClick={() => changeMode('signup')}>Create account</button>
+				</div>
 				<div className="eyebrow">MEDISLOT ACCOUNT</div>
-				<h2>Welcome back</h2>
-				<p className="muted">Sign in to manage your care.</p>
+				<h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+				<p className="muted">{mode === 'login' ? 'Sign in to manage your care.' : 'Register to book and track appointments.'}</p>
+				{mode === 'signup' && (
+					<>
+						<label>Full name<input value={name} onChange={e => setName(e.target.value)} minLength="2" required /></label>
+						<label>Phone number<input value={phone} onChange={e => setPhone(e.target.value)} pattern="[0-9]{10}" title="Enter a 10-digit phone number" required /></label>
+					</>
+				)}
 				<label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-				<label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-				{error && <p className="error">{error}</p>}
-				<button className="primary full" disabled={loading}>{loading ? 'Signing in…' : 'Continue'} <span>→</span></button>
-				<small>Demo patient: patient@medislot.com / patient123</small>
+				<label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength="6" required /></label>
+				{error && <p className="error" role="alert">{error}</p>}
+				<button className="primary full" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} <span>→</span></button>
+				{mode === 'login' && <small>Demo patient: patient@medislot.com / patient123</small>}
 			</form>
 		</section>
 	)
