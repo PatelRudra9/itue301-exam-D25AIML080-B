@@ -1,0 +1,10 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
+export default function LoginPage() {
+  const [name, setName] = useState('Alex Morgan'); const [email, setEmail] = useState('alex@example.com'); const [role, setRole] = useState('patient'); const [error, setError] = useState('')
+  const { login, token } = useAuth(); const navigate = useNavigate()
+  if (token) return <section className="welcome panel"><div className="eyebrow">WELCOME BACK</div><h1>Your care, <em>in sync.</em></h1><p>Book a visit or keep track of your upcoming appointments.</p><button onClick={() => navigate('/book')}>Book an appointment <span>→</span></button></section>
+  function submit(event) { event.preventDefault(); if (!email.trim()) { setError('Please enter your email.'); return } login({ name, email, role }, `demo-${Date.now()}`, role); navigate(role === 'doctor' ? '/doctor' : '/book') }
+  return <section className="login-layout"><div className="welcome"><div className="eyebrow">YOUR HEALTH, MADE SIMPLE</div><h1>Good care starts with a <em>good connection.</em></h1><p>Find the right doctor, choose a time, and make space for feeling better.</p><div className="welcome-note"><span>✳</span> Thoughtful care, on your schedule.</div></div><form className="panel login-form" onSubmit={submit}><div className="eyebrow">MEDISLOT ACCOUNT</div><h2>Welcome back</h2><p className="muted">Sign in to manage your care.</p><label>Your name<input value={name} onChange={e => setName(e.target.value)} required /></label><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>Sign in as<select value={role} onChange={e => setRole(e.target.value)}><option value="patient">Patient</option><option value="doctor">Doctor</option></select></label>{error && <p className="error">{error}</p>}<button className="primary full">Continue <span>→</span></button><small>Demo sign-in for the practical exam.</small></form></section>
+}
