@@ -74,3 +74,7 @@ This API reaches Richardson Maturity Level 2. It uses resource-oriented `/api/v1
 - Admin: `admin@medislot.com` / `admin123` — view clinic-wide appointment history.
 
 Roles are detected from the authenticated account/JWT. Registration always creates a patient account; role escalation is not accepted from the client.
+
+## Task 4 Mongoose and business rules
+
+Appointments store `date` as a UTC midnight `Date`. The compound indexes are `{ doctorId: 1, date: 1, timeSlot: 1 }` and `{ patientId: 1, date: -1 }`. Booking fees come from the selected doctor's server-side fee; client fee values are ignored. Mongoose errors are mapped to structured JSON: validation lists (`400`), duplicate keys (`409`), and invalid ObjectIds (`400`).

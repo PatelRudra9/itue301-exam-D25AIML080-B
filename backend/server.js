@@ -35,7 +35,7 @@ const appointmentView = (appointment) => ({
   doctorId: appointment.doctorId?._id || appointment.doctorId,
   patientName: appointment.patientId?.name,
   doctorName: appointment.doctorId?.name,
-  date: appointment.date,
+  date: appointment.date instanceof Date ? appointment.date.toISOString().slice(0, 10) : appointment.date,
   timeSlot: appointment.timeSlot,
   visitType: appointment.visitType,
   status: appointment.status,
@@ -57,7 +57,7 @@ app.post('/api/v1/auth/register', async (req, res, next) => {
 app.post('/api/v1/auth/login', async (req, res, next) => {
   try {
     const { email, password } = req.body
-    const user = await User.findOne({ email: email?.toLowerCase() })
+    const user = await User.findOne({ email: email?.toLowerCase() }).select('+password')
     if (!user || !(await bcrypt.compare(password || '', user.password))) return res.status(401).json({ success: false, message: 'Invalid email or password' })
     const token = jwt.sign({ id: user._id.toString(), role: user.role }, process.env.JWT_SECRET, { expiresIn: '1h' })
     res.json({ success: true, token, user: safeUser(user) })
@@ -91,12 +91,13 @@ app.post('/api/v1/appointments', authGuard, authorize('patient'), validateAppoin
   try {
     const { doctorId, date, timeSlot, visitType } = req.body
     const doctor = await Doctor.findById(doctorId)
-    if (!doctor || !doctor.isAvailable) return res.status(404).json({ success: false, message: 'Doctor unavailable' })
-    const taken = await Appointment.exists({ doctorId, date, timeSlot, status: { $ne: 'cancelled' } })
-    if (taken) return res.status(409).json({ success: false, message: 'This doctor and time slot is already taken' })
+    if (!doctor || !doctor.isAvailable) return res.status(400).json({ success: false, message: 'Doctor does not exist or is unavailable' })
+    const bookingDate = new Date(`${date}T00:00:00.000Z`)
+    const clash = await Appointment.findOne({ doctorId, date: bookingDate, timeSlot, status: { $ne: 'cancelled' } })
+    if (clash) return res.status(409).json({ success: false, message: 'This doctor and time slot is already taken' })
     const fee = visitType === 'video' ? Math.round(doctor.consultationFee * 0.8) : doctor.consultationFee
-    const appointmentNo = `MS-${Date.now().toString().slice(-7)}`
-    const appointment = await Appointment.create({ appointmentNo, patientId: req.user.id, doctorId, date, timeSlot, visitType, fee, status: 'booked' })
+    const appointmentNo = `MS${Date.now()}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`
+    const appointment = await Appointment.create({ appointmentNo, patientId: req.user.id, doctorId, date: bookingDate, timeSlot, visitType, fee, status: 'booked' })
     await appointment.populate(['patientId','doctorId'])
     clinicEvents.emit('appointment.created', appointment)
     res.status(201).json({ success: true, appointment: appointmentView(appointment) })
@@ -115,7 +116,10 @@ app.get('/api/v1/appointments/my', authGuard, authorize('patient','doctor','admi
       const doctor = await Doctor.findOne({ name: doctorUser?.name })
       query = doctor ? { doctorId: doctor._id } : { doctorId: null }
     }
-    const appointments = await Appointment.find(query).populate(['patientId','doctorId']).sort({ date: 1, timeSlot: 1 })
+    const appointments = await Appointment.find(query)
+      .populate('patientId', 'name')
+      .populate('doctorId', 'name specialization')
+      .sort({ date: -1, timeSlot: -1 })
     res.json({ success: true, appointments: appointments.map(appointmentView) })
   } catch (error) { next(error) }
 })
@@ -140,8 +144,8 @@ app.patch('/api/v1/appointments/:id/status', authGuard, authorize('doctor'), asy
     const appointment = await Appointment.findById(req.params.id)
     if (!appointment) return res.status(404).json({ success: false, message: 'Appointment not found' })
     const nextStatus = { booked: 'checked-in', 'checked-in': 'in-consultation', 'in-consultation': 'completed' }[appointment.status]
-    if (!nextStatus) return res.status(400).json({ success: false, message: 'Appointment cannot move to another status' })
-    if (req.body.status && req.body.status !== nextStatus) return res.status(400).json({ success: false, message: `Next status is ${nextStatus}` })
+    if (!nextStatus) return res.status(400).json({ success: false, message: 'Appointment is already completed or cancelled' })
+    if (!req.body.status || req.body.status !== nextStatus) return res.status(400).json({ success: false, message: `Backward or skipped status move rejected. Next status is ${nextStatus}` })
     appointment.status = nextStatus
     await appointment.save()
     await appointment.populate(['patientId','doctorId'])
@@ -164,7 +168,7 @@ async function start() {
   const doctors = [
     { name:'Aarav Mehta', specialization:'Cardiology', consultationFee:800, isAvailable:true },
     { name:'Diya Patel', specialization:'Dermatology', consultationFee:600, isAvailable:true },
-    { name:'Kabir Shah', specialization:'General Medicine', consultationFee:500, isAvailable:true }
+    { name:'Kabir Shah', specialization:'General Medicine', consultationFee:500, isAvailable:false }
   ]
   for (const doctor of doctors) await Doctor.updateOne({ name: doctor.name }, { $set: doctor }, { upsert: true })
   const demoUsers = [
