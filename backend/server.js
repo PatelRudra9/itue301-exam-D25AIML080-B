@@ -113,7 +113,8 @@ app.get('/api/v1/appointments/my', authGuard, authorize('patient','doctor','admi
     if (req.user.role === 'patient') query = { patientId: req.user.id }
     if (req.user.role === 'doctor') {
       const doctorUser = await User.findById(req.user.id).select('name')
-      const doctor = await Doctor.findOne({ name: doctorUser?.name })
+      const doctorName = doctorUser?.name?.replace(/^Dr\.\s*/i, '')
+      const doctor = await Doctor.findOne({ name: doctorName })
       query = doctor ? { doctorId: doctor._id } : { doctorId: null }
     }
     const appointments = await Appointment.find(query)
@@ -179,6 +180,15 @@ async function start() {
   for (const demo of demoUsers) {
     const password = await bcrypt.hash(demo.password, 10)
     await User.updateOne({ email: demo.email }, { $set: { name:demo.name, email:demo.email, phone:demo.phone, role:demo.role, password } }, { upsert:true })
+  }
+  const patient = await User.findOne({ email: 'patient@medislot.com' })
+  const aarav = await Doctor.findOne({ name: 'Aarav Mehta' })
+  if (patient && aarav) {
+    await Appointment.updateOne(
+      { appointmentNo: 'MS-DEMO-1001' },
+      { $setOnInsert: { appointmentNo:'MS-DEMO-1001', patientId:patient._id, doctorId:aarav._id, date:new Date('2026-12-10T00:00:00.000Z'), timeSlot:'10:00', visitType:'in-person', fee:800, status:'booked' } },
+      { upsert:true }
+    )
   }
   app.listen(process.env.PORT || 5000, () => console.log(`MediSlot API listening on port ${process.env.PORT || 5000}`))
 }
