@@ -66,3 +66,11 @@ The login page supports both **Sign in** and **Create account** modes. New accou
 ## Task 3 API architecture
 
 This API reaches Richardson Maturity Level 2. It uses resource-oriented `/api/v1` URLs, HTTP methods and meaningful status codes. It does not include HATEOAS hypermedia links, so it stops before Level 3.
+
+## Role-specific access
+
+- Patient: `patient@medislot.com` / `patient123` — book, view, filter, and cancel appointments.
+- Doctor: `doctor@medislot.com` / `doctor123` — view assigned patient queue and advance visit status.
+- Admin: `admin@medislot.com` / `admin123` — view clinic-wide appointment history.
+
+Roles are detected from the authenticated account/JWT. Registration always creates a patient account; role escalation is not accepted from the client.

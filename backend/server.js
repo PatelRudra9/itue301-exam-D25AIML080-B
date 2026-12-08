@@ -106,9 +106,16 @@ app.post('/api/v1/appointments', authGuard, authorize('patient'), validateAppoin
   }
 })
 
-app.get('/api/v1/appointments/my', authGuard, authorize('patient'), async (req, res, next) => {
+app.get('/api/v1/appointments/my', authGuard, authorize('patient','doctor','admin'), async (req, res, next) => {
   try {
-    const appointments = await Appointment.find({ patientId: req.user.id }).populate('doctorId').sort({ date: 1, timeSlot: 1 })
+    let query = {}
+    if (req.user.role === 'patient') query = { patientId: req.user.id }
+    if (req.user.role === 'doctor') {
+      const doctorUser = await User.findById(req.user.id).select('name')
+      const doctor = await Doctor.findOne({ name: doctorUser?.name })
+      query = doctor ? { doctorId: doctor._id } : { doctorId: null }
+    }
+    const appointments = await Appointment.find(query).populate(['patientId','doctorId']).sort({ date: 1, timeSlot: 1 })
     res.json({ success: true, appointments: appointments.map(appointmentView) })
   } catch (error) { next(error) }
 })
@@ -142,6 +149,13 @@ app.patch('/api/v1/appointments/:id/status', authGuard, authorize('doctor'), asy
   } catch (error) { next(error) }
 })
 
+app.get('/api/v1/admin/appointments', authGuard, authorize('admin'), async (req, res, next) => {
+  try {
+    const appointments = await Appointment.find({}).populate(['patientId','doctorId']).sort({ date: -1, timeSlot: 1 })
+    res.json({ success: true, appointments: appointments.map(appointmentView) })
+  } catch (error) { next(error) }
+})
+
 app.use(notFound)
 app.use(errorHandler)
 
@@ -155,7 +169,8 @@ async function start() {
   for (const doctor of doctors) await Doctor.updateOne({ name: doctor.name }, { $set: doctor }, { upsert: true })
   const demoUsers = [
     { name:'Demo Patient', email:'patient@medislot.com', phone:'9876543210', role:'patient', password:'patient123' },
-    { name:'Dr. Aarav Mehta', email:'doctor@medislot.com', phone:'9876543211', role:'doctor', password:'doctor123' }
+    { name:'Dr. Aarav Mehta', email:'doctor@medislot.com', phone:'9876543211', role:'doctor', password:'doctor123' },
+    { name:'Clinic Admin', email:'admin@medislot.com', phone:'9876543212', role:'admin', password:'admin123' }
   ]
   for (const demo of demoUsers) {
     const password = await bcrypt.hash(demo.password, 10)

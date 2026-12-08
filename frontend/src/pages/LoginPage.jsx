@@ -10,7 +10,7 @@ export default function LoginPage() {
 	const [password, setPassword] = useState('patient123')
 	const [error, setError] = useState('')
 	const [loading, setLoading] = useState(false)
-	const { login, token } = useAuth()
+	const { login, token, role } = useAuth()
 	const navigate = useNavigate()
 
 	if (token) {
@@ -18,8 +18,8 @@ export default function LoginPage() {
 			<section className="welcome panel">
 				<div className="eyebrow">WELCOME BACK</div>
 				<h1>Your care, <em>in sync.</em></h1>
-				<p>Book a visit or keep track of your upcoming appointments.</p>
-				<button onClick={() => navigate('/book')}>Book an appointment <span>→</span></button>
+				<p>{role === 'doctor' ? 'Review your assigned patient queue and move visits through each stage.' : role === 'admin' ? 'View clinic-wide appointments, doctors, patients, and status history.' : 'Book a visit or keep track of your upcoming appointments.'}</p>
+				<button onClick={() => navigate(role === 'doctor' ? '/doctor' : role === 'admin' ? '/admin' : '/book')}>{role === 'doctor' ? 'Open patient queue' : role === 'admin' ? 'Open clinic history' : 'Book an appointment'} <span>→</span></button>
 			</section>
 		)
 	}
@@ -41,7 +41,7 @@ export default function LoginPage() {
 			const data = await response.json()
 			if (!response.ok) throw new Error(data.message || 'Authentication failed')
 			login(data.user, data.token, data.user.role)
-			navigate(data.user.role === 'doctor' ? '/doctor' : '/book')
+			navigate(data.user.role === 'doctor' ? '/doctor' : data.user.role === 'admin' ? '/admin' : '/book')
 		} catch (requestError) {
 			setError(requestError.message)
 		} finally {
@@ -80,7 +80,13 @@ export default function LoginPage() {
 				<label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength="6" required /></label>
 				{error && <p className="error" role="alert">{error}</p>}
 				<button className="primary full" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} <span>→</span></button>
-				{mode === 'login' && <small>Demo patient: patient@medislot.com / patient123</small>}
+				{mode === 'login' && (
+					<small className="demo-access">
+						Patient — patient@medislot.com / patient123<br />
+						Doctor — doctor@medislot.com / doctor123<br />
+						Admin — admin@medislot.com / admin123
+					</small>
+				)}
 			</form>
 		</section>
 	)
