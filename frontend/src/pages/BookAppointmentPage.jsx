@@ -37,8 +37,9 @@ export default function BookAppointmentPage() {
 				const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/doctors`, { signal: controller.signal })
 				if (!response.ok) throw new Error('Doctor service unavailable')
 				const data = await response.json()
-				setDoctors(Array.isArray(data) ? data : [])
-				if (data[0]) setDoctorId(data[0]._id)
+				const list = Array.isArray(data) ? data : data.doctors || []
+				setDoctors(list)
+				if (list[0]) setDoctorId(list[0]._id)
 			} catch (requestError) {
 				if (requestError.name !== 'AbortError') setError('Unable to load doctors.')
 			} finally { setLoadingDoctors(false) }
@@ -65,7 +66,7 @@ export default function BookAppointmentPage() {
 			})
 			const data = await response.json()
 			if (!response.ok) throw new Error(data.message || 'Could not book appointment')
-			setMessage(`Appointment confirmed: ${data.appointmentNo}`)
+			setMessage(`Appointment confirmed: ${data.appointment?.appointmentNo || data.appointmentNo}`)
 		} catch (requestError) { setError(requestError.message) }
 	}
 

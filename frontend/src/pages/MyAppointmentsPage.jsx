@@ -51,7 +51,8 @@ export default function MyAppointmentsPage() {
 			if (response.status === 401) { logout(); navigate('/', { replace: true }); return }
 			const data = await response.json()
 			if (!response.ok) throw new Error(data.message || 'Unable to cancel appointment')
-			setAppointments((items) => items.map((item) => item.appointmentNo === appointmentNo ? data : item))
+			const updated = data.appointment || data
+			setAppointments((items) => items.map((item) => item.appointmentNo === appointmentNo ? updated : item))
 		} catch (requestError) {
 			setError(requestError.message)
 		}
