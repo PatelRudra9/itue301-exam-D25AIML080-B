@@ -1,60 +1,66 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AppointmentCard from '../components/AppointmentCard.jsx'
-
-const initial = [
-	{
-		appointmentNo: 'MS-24018',
-		doctorName: 'Aarav Mehta',
-		date: '2026-12-12',
-		timeSlot: '10:00',
-		visitType: 'in-person',
-		status: 'booked',
-		fee: 800,
-	},
-	{
-		appointmentNo: 'MS-23964',
-		doctorName: 'Diya Patel',
-		date: '2026-12-16',
-		timeSlot: '11:30',
-		visitType: 'video',
-		status: 'checked-in',
-		fee: 480,
-	},
-]
+import { useAuth } from '../context/AuthContext.jsx'
 
 export default function MyAppointmentsPage() {
-	const [appointments, setAppointments] = useState(initial)
+	const { token, logout } = useAuth()
+	const navigate = useNavigate()
+	const [appointments, setAppointments] = useState([])
 	const [loading, setLoading] = useState(true)
+	const [error, setError] = useState('')
+	const [statusFilter, setStatusFilter] = useState('All')
+	const [visitFilter, setVisitFilter] = useState('All')
 
 	useEffect(() => {
 		const controller = new AbortController()
 		async function loadAppointments() {
+			setLoading(true)
+			setError('')
 			try {
-				const response = await fetch('/api/v1/appointments/me', {
+				const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/appointments/my`, {
 					signal: controller.signal,
+					headers: { Authorization: `Bearer ${token}` }
 				})
-				if (!response.ok) throw new Error('Appointments unavailable')
+				if (response.status === 401) {
+					logout()
+					navigate('/', { replace: true })
+					return
+				}
+				if (!response.ok) throw new Error('Unable to load your appointments. Please try again.')
 				const data = await response.json()
 				setAppointments(Array.isArray(data) ? data : data.appointments || [])
-			} catch (error) {
-				if (error.name !== 'AbortError') console.warn(error.message)
+			} catch (requestError) {
+				if (requestError.name !== 'AbortError') setError('Unable to load your appointments. Please try again.')
 			} finally {
 				setLoading(false)
 			}
 		}
 		loadAppointments()
 		return () => controller.abort()
-	}, [])
+	}, [token, logout, navigate])
 
-	function cancel(number) {
-		setAppointments((items) =>
-			items.map((a) =>
-				a.appointmentNo === number
-					? { ...a, status: 'cancelled' }
-					: a
-			)
-		)
+	async function cancel(appointmentNo) {
+		const appointment = appointments.find((item) => item.appointmentNo === appointmentNo)
+		if (!appointment?._id) return
+		try {
+			const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/appointments/${appointment._id}/cancel`, {
+				method: 'PATCH',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+			})
+			if (response.status === 401) { logout(); navigate('/', { replace: true }); return }
+			const data = await response.json()
+			if (!response.ok) throw new Error(data.message || 'Unable to cancel appointment')
+			setAppointments((items) => items.map((item) => item.appointmentNo === appointmentNo ? data : item))
+		} catch (requestError) {
+			setError(requestError.message)
+		}
 	}
+
+	const filtered = appointments.filter((a) =>
+		(statusFilter === 'All' || a.status === statusFilter) &&
+		(visitFilter === 'All' || a.visitType === visitFilter)
+	)
 
 	return (
 		<div className="page-wrap">
@@ -66,10 +72,32 @@ export default function MyAppointmentsPage() {
 				</div>
 				<span className="heading-mark">✳</span>
 			</div>
+			<div className="appointment-filters panel">
+				<label>
+					Status
+					<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+						<option>All</option>
+						<option>booked</option>
+						<option>checked-in</option>
+						<option>in-consultation</option>
+						<option>completed</option>
+						<option>cancelled</option>
+					</select>
+				</label>
+				<label>
+					Visit type
+					<select value={visitFilter} onChange={(e) => setVisitFilter(e.target.value)}>
+						<option>All</option>
+						<option value="in-person">in-person</option>
+						<option value="video">video</option>
+					</select>
+				</label>
+			</div>
 			{loading && <p className="loading">Loading appointments…</p>}
-			{appointments.length ? (
+			{error && <p className="error" role="alert">{error}</p>}
+			{!loading && !error && (filtered.length ? (
 				<div className="appointments-grid">
-					{appointments.map((item) => (
+					{filtered.map((item) => (
 						<AppointmentCard
 							key={item.appointmentNo}
 							{...item}
@@ -79,10 +107,10 @@ export default function MyAppointmentsPage() {
 				</div>
 			) : (
 				<div className="panel empty-state">
-					<h2>No appointments yet</h2>
-					<p>Your future visits will show up here.</p>
+					<h2>No appointments found</h2>
+					<p>Try changing the filters or book a new visit.</p>
 				</div>
-			)}
+			))}
 		</div>
 	)
 }
